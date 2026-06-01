@@ -5,11 +5,18 @@
 
 import { configService } from './config';
 
+const DEFAULT_PORTAL_BASE_URL = 'http://localhost:5173';
+
 export const isTestModeEnabled = () => {
   return configService.getConfig().app?.testMode === true;
 };
 
-// 自动更新
+const getPortalBase = () => {
+  const configured = import.meta.env.VITE_LOBSTERAI_PORTAL_BASE_URL?.trim();
+  return configured || DEFAULT_PORTAL_BASE_URL;
+};
+
+// 自动更新（fallback：本阶段不依赖 Overmind，保留占位 URL）
 export const getUpdateCheckUrl = () => isTestModeEnabled()
   ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/update'
   : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/update';
@@ -33,19 +40,19 @@ export const getKitStoreUrl = () => isTestModeEnabled()
   ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/kit-store'
   : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/kit-store';
 
-// 登录地址
-export const getLoginOvermindUrl = () => isTestModeEnabled()
-  ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/login-url'
-  : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/login-url';
+// 登录地址（自建后台：直接返回 Portal 登录页，不再请求 Overmind）
+export const getLoginOvermindUrl = () => getPortalLoginUrl();
 
-// Portal 页面
-const PORTAL_BASE_TEST = 'https://c.youdao.com/dict/hardware/cowork/lobsterai-portal.html#';
-const PORTAL_BASE_PROD = 'https://c.youdao.com/dict/hardware/octopus/lobsterai-portal.html#';
-
-const getPortalBase = () => isTestModeEnabled() ? PORTAL_BASE_TEST : PORTAL_BASE_PROD;
-
+// Portal 页面（自建 ChenqiAdmin 前端）
 export const getPortalLoginUrl = () => `${getPortalBase()}/login`;
-export const getPortalPricingUrl = () => `${getPortalBase()}/pricing`;
-export const getPortalProfileUrl = () => `${getPortalBase()}/profile`;
-export const getPortalRechargeUrl = () => `${getPortalBase()}/`;
-export const getPortalInvitationUrl = () => `${getPortalBase()}/invitation`;
+export const getPortalPricingUrl = () => `${getPortalBase()}/app/recharge`;
+export const getPortalProfileUrl = () => `${getPortalBase()}/app/profile`;
+export const getPortalRechargeUrl = () => `${getPortalBase()}/app/recharge`;
+export const getPortalInvitationUrl = () => `${getPortalBase()}/app/profile`;
+
+/** Append one-time portal SSO code (LobsterAI → ChenqiAdmin web). */
+export const appendPortalAuthCode = (baseUrl: string, authCode: string): string => {
+  const url = new URL(baseUrl);
+  url.searchParams.set('code', authCode);
+  return url.toString();
+};

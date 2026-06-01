@@ -861,6 +861,7 @@ contextBridge.exposeInMainWorld('electron', {
   auth: {
     login: (loginUrl?: string) => ipcRenderer.invoke('auth:login', { loginUrl }),
     exchange: (code: string) => ipcRenderer.invoke('auth:exchange', { code }),
+    issuePortalCode: () => ipcRenderer.invoke('auth:issuePortalCode'),
     getUser: () => ipcRenderer.invoke('auth:getUser'),
     getQuota: () => ipcRenderer.invoke('auth:getQuota'),
     logout: () => ipcRenderer.invoke('auth:logout'),

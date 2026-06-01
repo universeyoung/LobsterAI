@@ -235,6 +235,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     authSubscribe: '订阅',
     authCurrentPlan: '当前套餐',
     authLogout: '退出登录',
+    authLoginFailed: '登录失败：{error}',
     authLoginRequired: '请先登录后再开始对话。',
     authLoginRequiredBtn: '登录',
     authQuotaExhausted:
@@ -2509,6 +2510,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     authSubscribe: 'Subscribe',
     authCurrentPlan: 'Current Plan',
     authLogout: 'Log Out',
+    authLoginFailed: 'Login failed: {error}',
     authLoginRequired: 'Please log in to start a conversation.',
     authLoginRequiredBtn: 'Log In',
     authQuotaExhausted:

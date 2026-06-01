@@ -13,6 +13,7 @@ import {
   clearServerModels,
   setServerModels,
 } from '../store/slices/modelSlice';
+import { i18nService } from './i18n';
 
 interface AuthStateRefreshResult {
   isLoggedIn: boolean;
@@ -74,37 +75,21 @@ class AuthService {
   }
 
   /**
-   * Initiate login (opens system browser).
+   * Initiate login via main-process self-hosted login dialog.
    */
   async login() {
-    const loginUrl = await this.fetchLoginUrl();
-    await window.electron.auth.login(loginUrl);
-  }
-
-  /**
-   * Fetch login URL from overmind, fallback to Portal login page.
-   */
-  private async fetchLoginUrl(): Promise<string> {
-    const { getLoginOvermindUrl } = await import('./endpoints');
-    const url = getLoginOvermindUrl();
-    try {
-      const response = await window.electron.api.fetch({
-        url,
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-      });
-      if (response.ok && typeof response.data === 'object' && response.data !== null) {
-        const value = (response.data as any)?.data?.value;
-        if (typeof value === 'string' && value.trim()) {
-          return value.trim();
-        }
-      }
-    } catch (e) {
-      console.error('[Auth] Failed to fetch login URL from overmind:', e);
+    const result = await window.electron.auth.login();
+    if (result.success && result.user && result.quota) {
+      store.dispatch(setLoggedIn({ user: result.user, quota: result.quota }));
+      await this.loadServerModels();
+      this.refreshQuota();
+      return;
     }
-    // Fallback: use Portal login page directly
-    const { getPortalLoginUrl } = await import('./endpoints');
-    return getPortalLoginUrl();
+
+    if (result.error && result.error !== 'Login cancelled') {
+      const message = i18nService.t('authLoginFailed').replace('{error}', result.error);
+      window.dispatchEvent(new CustomEvent('app:showToast', { detail: message }));
+    }
   }
 
   /**
@@ -118,6 +103,11 @@ class AuthService {
         await this.loadServerModels();
         this.refreshQuota();
         return true;
+      }
+
+      if (result.error) {
+        const message = i18nService.t('authLoginFailed').replace('{error}', result.error);
+        window.dispatchEvent(new CustomEvent('app:showToast', { detail: message }));
       }
     } catch (e) {
       console.error('Auth callback failed:', e);

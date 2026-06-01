@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { configService } from './config';
 import {
+  appendPortalAuthCode,
   getPortalInvitationUrl,
   getPortalProfileUrl,
   getPortalRechargeUrl,
@@ -17,18 +18,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test('portal account urls use production base when test mode is disabled', () => {
+test('portal account urls point to self-hosted frontend regardless of test mode', () => {
   mockTestMode(false);
 
-  expect(getPortalProfileUrl()).toBe('https://c.youdao.com/dict/hardware/octopus/lobsterai-portal.html#/profile');
-  expect(getPortalRechargeUrl()).toBe('https://c.youdao.com/dict/hardware/octopus/lobsterai-portal.html#/');
-  expect(getPortalInvitationUrl()).toBe('https://c.youdao.com/dict/hardware/octopus/lobsterai-portal.html#/invitation');
+  expect(getPortalProfileUrl()).toBe('http://localhost:5173/app/profile');
+  expect(getPortalRechargeUrl()).toBe('http://localhost:5173/app/recharge');
+  expect(getPortalInvitationUrl()).toBe('http://localhost:5173/app/profile');
 });
 
-test('portal account urls use test base when test mode is enabled', () => {
+test('portal account urls use same self-hosted base when test mode is enabled', () => {
   mockTestMode(true);
 
-  expect(getPortalProfileUrl()).toBe('https://c.youdao.com/dict/hardware/cowork/lobsterai-portal.html#/profile');
-  expect(getPortalRechargeUrl()).toBe('https://c.youdao.com/dict/hardware/cowork/lobsterai-portal.html#/');
-  expect(getPortalInvitationUrl()).toBe('https://c.youdao.com/dict/hardware/cowork/lobsterai-portal.html#/invitation');
+  expect(getPortalProfileUrl()).toBe('http://localhost:5173/app/profile');
+  expect(getPortalRechargeUrl()).toBe('http://localhost:5173/app/recharge');
+  expect(getPortalInvitationUrl()).toBe('http://localhost:5173/app/profile');
+});
+
+test('appendPortalAuthCode adds code query for portal SSO', () => {
+  expect(appendPortalAuthCode('http://localhost:5173/app/recharge', 'abc123def45678901234567890123456'))
+    .toBe('http://localhost:5173/app/recharge?code=abc123def45678901234567890123456');
 });

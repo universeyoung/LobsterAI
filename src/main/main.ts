@@ -1,4 +1,13 @@
 import crypto from 'crypto';
+
+try {
+  // Optional: load LOBSTERAI_* vars from repo-root .env in dev
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('dotenv').config();
+} catch {
+  // dotenv is optional; env vars may be set by the shell instead
+}
+
 import {
   app,
   BrowserWindow,
@@ -155,6 +164,11 @@ import {
   isTestModeEnabled,
   refreshEndpointsTestMode,
 } from './libs/endpoints';
+import {
+  isSelfHostedAuthCode,
+  postSelfHostedExchange,
+  runSelfHostedLoginDialog,
+} from './libs/selfHostedAuthLogin';
 import {
   mergeEnterpriseOpenclawConfig,
   resolveEnterpriseConfigPath,
@@ -3955,54 +3969,125 @@ if (!gotTheLock) {
     return quota;
   };
 
-  ipcMain.handle('auth:login', async (_event, { loginUrl }: { loginUrl?: string } = {}) => {
+  const applySelfHostedAuthResult = (result: {
+    accessToken: string;
+    refreshToken: string;
+    user: Record<string, unknown>;
+    quota: Record<string, unknown>;
+  }) => {
+    saveAuthTokens(result.accessToken, result.refreshToken);
+    saveAuthUser(result.user);
+    const previousQuotaGateState = getAuthQuotaGateState();
+    const quota = normalizeQuota(result.quota);
+    syncOpenClawConfigIfAuthQuotaGateChanged(previousQuotaGateState);
+    return { success: true as const, user: result.user, quota };
+  };
+
+  ipcMain.handle('auth:login', async (_event, { loginUrl: _loginUrl }: { loginUrl?: string } = {}) => {
     try {
-      const baseUrl = loginUrl || `${getServerApiBaseUrl()}/login`;
-      const finalUrl = `${baseUrl}?source=electron`;
-      await shell.openExternal(finalUrl);
-      return { success: true };
+      const serverBaseUrl = getServerApiBaseUrl();
+      const apiLoginUrl = `${serverBaseUrl}/api/auth/login`;
+      console.log(`[Auth] requesting self-hosted login at ${apiLoginUrl}`);
+      const loginResult = await runSelfHostedLoginDialog(
+        mainWindow,
+        apiLoginUrl,
+        buildKeyfromPayload(),
+      );
+
+      if (!loginResult.success) {
+        if (loginResult.error && loginResult.error !== 'Login cancelled') {
+          console.warn('[Auth] login rejected:', loginResult.error);
+        }
+        return {
+          success: false,
+          error: loginResult.error || 'Login failed',
+        };
+      }
+
+      if (!loginResult.accessToken || !loginResult.refreshToken
+        || !loginResult.user || !loginResult.quota) {
+        return {
+          success: false,
+          error: loginResult.error || 'Login failed: incomplete server response',
+        };
+      }
+
+      console.log('[Auth] login user data:', JSON.stringify(loginResult.user));
+      return applySelfHostedAuthResult({
+        accessToken: loginResult.accessToken,
+        refreshToken: loginResult.refreshToken,
+        user: loginResult.user,
+        quota: loginResult.quota,
+      });
     } catch (error) {
       console.error('[Auth] login failed:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to open login',
+        error: error instanceof Error ? error.message : 'Login failed',
+      };
+    }
+  });
+
+  ipcMain.handle('auth:issuePortalCode', async () => {
+    try {
+      const serverBaseUrl = getServerApiBaseUrl();
+      const portalCodeUrl = `${serverBaseUrl}/api/auth/portal-code`;
+      const resp = await fetchWithAuth(portalCodeUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!resp.ok) {
+        return { success: false as const, error: `Portal code failed: ${resp.status}` };
+      }
+      const body = (await resp.json()) as {
+        code: number;
+        message?: string;
+        data?: { authCode: string };
+      };
+      if (body.code !== 0 || !body.data?.authCode) {
+        return { success: false as const, error: body.message || 'Portal code failed' };
+      }
+      return { success: true as const, authCode: body.data.authCode };
+    } catch (error) {
+      console.error('[Auth] issuePortalCode failed:', error);
+      return {
+        success: false as const,
+        error: error instanceof Error ? error.message : 'Portal code failed',
       };
     }
   });
 
   ipcMain.handle('auth:exchange', async (_event, { code }: { code: string }) => {
     try {
+      const trimmedCode = code.trim();
+      if (!isSelfHostedAuthCode(trimmedCode)) {
+        return { success: false, error: 'Invalid auth code' };
+      }
+
       const serverBaseUrl = getServerApiBaseUrl();
       const exchangeUrl = `${serverBaseUrl}/api/auth/exchange`;
       console.log(`[Auth] requesting auth exchange at ${exchangeUrl}`);
-      const resp = await net.fetch(exchangeUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withKeyfromBody({ authCode: code })),
-      });
-      if (!resp.ok) {
-        return { success: false, error: `Exchange failed: ${resp.status}` };
-      }
-      const body = (await resp.json()) as {
-        code: number;
-        message?: string;
-        data: {
-          accessToken: string;
-          refreshToken: string;
-          user: Record<string, unknown>;
-          quota: Record<string, unknown>;
+      const exchangeResult = await postSelfHostedExchange(
+        exchangeUrl,
+        trimmedCode,
+        buildKeyfromPayload(),
+      );
+
+      if (!exchangeResult.success || !exchangeResult.accessToken || !exchangeResult.refreshToken
+        || !exchangeResult.user || !exchangeResult.quota) {
+        return {
+          success: false,
+          error: exchangeResult.error || 'Exchange failed',
         };
-      };
-      if (body.code !== 0 || !body.data) {
-        return { success: false, error: body.message || 'Exchange failed' };
       }
-      saveAuthTokens(body.data.accessToken, body.data.refreshToken);
-      saveAuthUser(body.data.user);
-      console.log('[Auth] exchange user data:', JSON.stringify(body.data.user));
-      const previousQuotaGateState = getAuthQuotaGateState();
-      const quota = normalizeQuota(body.data.quota);
-      syncOpenClawConfigIfAuthQuotaGateChanged(previousQuotaGateState);
-      return { success: true, user: body.data.user, quota };
+
+      console.log('[Auth] exchange user data:', JSON.stringify(exchangeResult.user));
+      return applySelfHostedAuthResult({
+        accessToken: exchangeResult.accessToken,
+        refreshToken: exchangeResult.refreshToken,
+        user: exchangeResult.user,
+        quota: exchangeResult.quota,
+      });
     } catch (error) {
       console.error('[Auth] exchange failed:', error);
       return { success: false, error: error instanceof Error ? error.message : 'Exchange failed' };

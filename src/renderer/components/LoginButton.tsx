@@ -7,6 +7,7 @@ import rechargeIconUrl from '../assets/icons/recharge.svg';
 import usageOverviewIconUrl from '../assets/icons/usage-overview.svg';
 import { authService } from '../services/auth';
 import {
+  appendPortalAuthCode,
   getPortalInvitationUrl,
   getPortalProfileUrl,
   getPortalRechargeUrl,
@@ -153,7 +154,16 @@ const UserMenu: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   }, []);
 
   const openPortalUrl = async (url: string) => {
-    await window.electron.shell.openExternal(url);
+    let target = url;
+    try {
+      const codeResult = await window.electron.auth.issuePortalCode();
+      if (codeResult.success && codeResult.authCode) {
+        target = appendPortalAuthCode(url, codeResult.authCode);
+      }
+    } catch (e) {
+      console.warn('[Portal] issuePortalCode failed, opening without SSO:', e);
+    }
+    await window.electron.shell.openExternal(target);
     onClose();
   };
 

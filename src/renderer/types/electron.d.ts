@@ -1241,10 +1241,16 @@ interface IElectronAPI {
     }>;
   };
   auth: {
-    login: (loginUrl?: string) => Promise<{ success: boolean; error?: string }>;
+    login: (loginUrl?: string) => Promise<{
+      success: boolean;
+      user?: import('../store/slices/authSlice').UserProfile;
+      quota?: import('../store/slices/authSlice').UserQuota;
+      error?: string;
+    }>;
     exchange: (
       code: string,
     ) => Promise<{ success: boolean; user?: any; quota?: any; error?: string }>;
+    issuePortalCode: () => Promise<{ success: boolean; authCode?: string; error?: string }>;
     getUser: () => Promise<{ success: boolean; user?: any; quota?: any }>;
     getQuota: () => Promise<{ success: boolean; quota?: any }>;
     logout: () => Promise<{ success: boolean }>;
@@ -1275,19 +1281,19 @@ interface IElectronAPI {
     send: (status: 'online' | 'offline') => void;
   };
   auth: {
-    login: (loginUrl?: string) => Promise<{ success: boolean; error?: string }>;
+    login: (loginUrl?: string) => Promise<{
+      success: boolean;
+      user?: import('../store/slices/authSlice').UserProfile;
+      quota?: import('../store/slices/authSlice').UserQuota;
+      error?: string;
+    }>;
     exchange: (code: string) => Promise<{
       success: boolean;
       user?: import('../store/slices/authSlice').UserProfile;
-      quota?: {
-        planName: string;
-        subscriptionStatus: string;
-        creditsLimit: number;
-        creditsUsed: number;
-        creditsRemaining: number;
-      };
+      quota?: import('../store/slices/authSlice').UserQuota;
       error?: string;
     }>;
+    issuePortalCode: () => Promise<{ success: boolean; authCode?: string; error?: string }>;
     getUser: () => Promise<{
       success: boolean;
       user?: import('../store/slices/authSlice').UserProfile;

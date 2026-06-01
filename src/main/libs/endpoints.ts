@@ -3,6 +3,9 @@ import { app } from 'electron';
 import { HtmlSharePublicRoute } from '../../shared/htmlShare/constants';
 import type { SqliteStore } from '../sqliteStore';
 
+const DEFAULT_SERVER_API_BASE_URL = 'http://localhost:3000';
+const DEFAULT_PORTAL_BASE_URL = 'http://localhost:5173';
+
 let cachedTestMode: boolean | null = null;
 
 /**
@@ -23,13 +26,16 @@ export const isTestModeEnabled = (): boolean => {
 };
 
 /**
- * Server API base URL — switches based on testMode.
- * Used for auth exchange/refresh, models, proxy, etc.
+ * Server API base URL for self-hosted backend (auth, models, proxy, etc.).
  */
 export const getServerApiBaseUrl = (): string => {
-  return isTestModeEnabled()
-    ? 'https://lobsterai-server.inner.youdao.com'
-    : 'https://lobsterai-server.youdao.com';
+  const configured = process.env.LOBSTERAI_SERVER_API_BASE_URL?.trim();
+  return configured || DEFAULT_SERVER_API_BASE_URL;
+};
+
+const getPortalBase = (): string => {
+  const configured = process.env.LOBSTERAI_PORTAL_BASE_URL?.trim();
+  return configured || DEFAULT_PORTAL_BASE_URL;
 };
 
 export const getHtmlSharePublicBaseUrl = (): string => {
@@ -60,16 +66,16 @@ export const getSkillStoreUrl = (): string => (
     : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/skill-store'
 );
 
-// Portal 页面
-const PORTAL_BASE_TEST = 'https://c.youdao.com/dict/hardware/cowork/lobsterai-portal.html#';
-const PORTAL_BASE_PROD = 'https://c.youdao.com/dict/hardware/octopus/lobsterai-portal.html#';
-
-const getPortalBase = (): string => isTestModeEnabled() ? PORTAL_BASE_TEST : PORTAL_BASE_PROD;
-
-export const getPortalTasksUrl = (): string => `${getPortalBase()}/profile/detail?tab=tasks`;
+export const getPortalTasksUrl = (): string => `${getPortalBase()}/app/profile`;
 
 export const getKitStoreUrl = (): string => (
   isTestModeEnabled()
     ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/kit-store'
     : 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/prod/kit-store'
 );
+
+export const getPortalLoginUrl = (): string => `${getPortalBase()}/login`;
+
+export const getPortalProfileUrl = (): string => `${getPortalBase()}/app/profile`;
+
+export const getPortalRechargeUrl = (): string => `${getPortalBase()}/app/recharge`;
