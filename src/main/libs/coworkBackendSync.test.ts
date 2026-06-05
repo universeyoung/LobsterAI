@@ -43,7 +43,10 @@ describe('buildCoworkChatSyncPayload', () => {
     expect(payload.clientSessionId).toBe('sess-1');
     expect(payload.provider).toBe('deepseek');
     expect(payload.modelId).toBe('deepseek/deepseek-reasoner');
-    expect(payload.messages).toHaveLength(2);
+    expect(payload.messages).toHaveLength(3);
+    expect(payload.messages[1].messageKind).toBe('assistant');
+    expect(payload.messages[1].tokens).toBe(30);
+    expect(payload.messages[2].messageKind).toBe('tool_use');
     expect(payload.usage).toEqual({
       inputTokens: 10,
       outputTokens: 20,
@@ -61,5 +64,43 @@ describe('buildCoworkChatSyncPayload', () => {
     const payload = buildCoworkChatSyncPayload(session);
     expect(payload.messages).toHaveLength(1);
     expect(payload.messages[0].role).toBe('assistant');
+    expect(payload.messages[0].messageKind).toBe('assistant');
+  });
+
+  test('re-assigns delayed usage to latest turn assistant', () => {
+    const session = baseSession();
+    session.messages = [
+      { id: 'u1', type: 'user', content: 'q1', timestamp: 1 },
+      {
+        id: 'a1',
+        type: 'assistant',
+        content: 'a1',
+        timestamp: 2,
+        metadata: {
+          usage: { inputTokens: 10000, outputTokens: 17695 },
+        },
+      },
+      { id: 'u2', type: 'user', content: 'q2', timestamp: 3 },
+      {
+        id: 't2',
+        type: 'assistant',
+        content: 'thinking',
+        timestamp: 4,
+        metadata: { isThinking: true },
+      },
+      {
+        id: 'a2',
+        type: 'assistant',
+        content: 'a2',
+        timestamp: 5,
+      },
+    ];
+
+    const payload = buildCoworkChatSyncPayload(session);
+    const a1 = payload.messages.find((m) => m.content === 'a1' && m.sequence === 1);
+    const a2 = payload.messages.find((m) => m.content === 'a2');
+    expect(a1?.tokens ?? 0).toBe(0);
+    expect(a2?.tokens).toBe(27695);
+    expect(payload.usage?.totalTokens).toBe(27695);
   });
 });

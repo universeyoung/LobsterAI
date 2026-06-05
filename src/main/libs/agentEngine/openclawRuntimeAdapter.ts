@@ -4381,9 +4381,11 @@ export class OpenClawRuntimeAdapter extends EventEmitter implements CoworkRuntim
     }
     const isVisibleAssistant = (message: CoworkMessage): boolean =>
       message.type === 'assistant' && !isSilentReplyText(message.content);
+    // Prefer the assistant message created for this turn even if content is
+    // currently empty/silent; usage metadata belongs to this turn.
     if (
       preferredMessageId
-      && session.messages.some((message) => message.id === preferredMessageId && isVisibleAssistant(message))
+      && session.messages.some((message) => message.id === preferredMessageId && message.type === 'assistant')
     ) {
       return preferredMessageId;
     }
