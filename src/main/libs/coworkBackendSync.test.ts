@@ -47,6 +47,7 @@ describe('buildCoworkChatSyncPayload', () => {
     expect(payload.messages[1].messageKind).toBe('assistant');
     expect(payload.messages[1].tokens).toBe(30);
     expect(payload.messages[2].messageKind).toBe('tool_use');
+    expect(payload.messages[1].tokens).toBe(30);
     expect(payload.usage).toEqual({
       inputTokens: 10,
       outputTokens: 20,
@@ -101,6 +102,10 @@ describe('buildCoworkChatSyncPayload', () => {
     const a2 = payload.messages.find((m) => m.content === 'a2');
     expect(a1?.tokens ?? 0).toBe(0);
     expect(a2?.tokens).toBe(27695);
+    expect(a2?.inputTokens).toBe(10000);
+    expect(a2?.outputTokens).toBe(17695);
     expect(payload.usage?.totalTokens).toBe(27695);
+    expect(payload.usage?.inputTokens).toBe(10000);
+    expect(payload.usage?.outputTokens).toBe(17695);
   });
 });

@@ -286,11 +286,12 @@ export const buildCoworkChatSyncPayload = (session: CoworkSession): CoworkChatSy
 
   let inputTokens = 0;
   let outputTokens = 0;
+  let totalTokens = 0;
   for (const usage of usageAssignments.values()) {
     inputTokens += usage.inputTokens;
     outputTokens += usage.outputTokens;
+    totalTokens += usage.totalTokens;
   }
-  const totalTokens = inputTokens + outputTokens;
 
   const modelRef =
     session.modelOverride.trim() ||
