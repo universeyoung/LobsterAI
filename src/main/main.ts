@@ -170,6 +170,10 @@ import {
   runSelfHostedLoginDialog,
 } from './libs/selfHostedAuthLogin';
 import {
+  initCoworkBackendSync,
+  syncCoworkSessionToBackend,
+} from './libs/coworkBackendSync';
+import {
   mergeEnterpriseOpenclawConfig,
   resolveEnterpriseConfigPath,
   syncEnterpriseConfig,
@@ -1966,18 +1970,19 @@ const bindCoworkRuntimeForwarder = (): void => {
       if (win.isDestroyed()) return;
       win.webContents.send('cowork:stream:complete', { sessionId, claudeSessionId });
     });
-    // If this session used a server model, notify renderer to refresh quota.
-    try {
-      if (shouldRefreshServerQuotaForSession(sessionId)) {
-        const windows = BrowserWindow.getAllWindows();
-        windows.forEach(win => {
+    void syncCoworkSessionToBackend(sessionId)
+      .then((synced) => {
+        if (!synced) {
+          return;
+        }
+        BrowserWindow.getAllWindows().forEach((win) => {
           if (win.isDestroyed()) return;
           win.webContents.send('auth:quotaChanged');
         });
-      }
-    } catch {
-      // ignore
-    }
+      })
+      .catch((error) => {
+        console.error('[CoworkBackendSync] post-complete sync failed:', error);
+      });
   });
 
   runtime.on('error', (sessionId: string, error: string) => {
@@ -3118,6 +3123,13 @@ if (!gotTheLock) {
 
     return resp;
   };
+
+  initCoworkBackendSync({
+    getAuthTokens,
+    fetchWithAuth,
+    getServerApiBaseUrl,
+    getSessionForSync: (sessionId) => getCoworkStore().getSession(sessionId, 100_000),
+  });
 
   const extractSessionIdFromKey = (sessionKey: string): string | null =>
     parseManagedSessionKey(sessionKey)?.sessionId ?? null;
